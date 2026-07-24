@@ -1,0 +1,6 @@
+{
+  "name": "ระบบบันทึกข้อมูลการปลูกต้นไม้",
+  "description": "ระบบบันทึกข้อมูลการปลูกต้นไม้ของเกษตรกร บันทึกภาพแปลงพืช พิกัดแปลงภูมิศาสตร์ และจำนวนต้นไม้อย่างละเอียด",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
