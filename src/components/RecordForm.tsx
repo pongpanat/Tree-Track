@@ -7,6 +7,7 @@ import React, { useState, useRef } from 'react';
 import { Farmer, PlantType, PlantingRecord, SpeciesCount, PROJECTS } from '../types';
 import { CATEGORIES } from './PlantTypeManager';
 import { compressImage } from '../lib/image';
+import { validateCoordinates } from '../lib/records';
 import {
   TreeDeciduous,
   User,
@@ -23,6 +24,7 @@ import {
   FolderKanban,
   Check,
   Plus,
+  ImageIcon,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -116,6 +118,7 @@ export default function RecordForm({
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const togglePlantType = (id: string) => {
     if (selectedPlantTypeIds.includes(id)) {
@@ -247,9 +250,8 @@ export default function RecordForm({
       setPhotoError('ไม่สามารถประมวลผลรูปภาพได้ กรุณาลองใช้รูปภาพอื่น');
     } finally {
       setIsProcessingPhoto(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
     }
   };
 
@@ -269,6 +271,13 @@ export default function RecordForm({
     }
     if (selectedPlantTypeIds.length === 0) {
       alert('กรุณาเลือกสายพันธุ์พืชอย่างน้อย 1 ชนิด');
+      return;
+    }
+
+    const coordError = validateCoordinates(latitude, longitude);
+    if (coordError) {
+      setLocationError(coordError);
+      alert(coordError);
       return;
     }
 
@@ -661,8 +670,25 @@ export default function RecordForm({
                   className="inline-flex items-center gap-1.5 px-4 py-2 bg-artistic-olive hover:bg-artistic-olive/95 text-artistic-dark font-bold text-xs rounded-full transition-colors border border-artistic-forest/10 shadow-xs disabled:opacity-40 cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  {photos.length === 0 ? 'ถ่ายรูป / เลือกรูปภาพ' : 'เพิ่มรูปภาพ (' + photos.length + '/5)'}
+                  ถ่ายรูป
                 </button>
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  disabled={isProcessingPhoto || photos.length >= 5}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-artistic-workspace hover:bg-artistic-sage/20 text-artistic-forest font-bold text-xs rounded-full transition-colors border border-artistic-border shadow-xs disabled:opacity-40 cursor-pointer"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  เลือกจากคลังภาพ
+                </button>
+                <input
+                  type="file"
+                  ref={galleryInputRef}
+                  onChange={handlePhotoChange}
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                />
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -705,17 +731,16 @@ export default function RecordForm({
                   <span className="absolute top-1.5 left-1.5 bg-artistic-forest/80 text-artistic-bg text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md backdrop-blur-xs">
                     #{idx + 1}
                   </span>
-                  {/* Delete overlay */}
-                  <div className="absolute inset-0 bg-artistic-forest/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(idx)}
-                      className="p-2 bg-rose-600 text-white rounded-full hover:bg-rose-700 transition-colors shadow-md"
-                      title="ลบรูปภาพนี้"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {/* Delete button: always visible on touch screens, on hover for mouse */}
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    className="absolute top-1.5 right-1.5 p-1.5 bg-rose-600 text-white rounded-full hover:bg-rose-700 transition-all shadow-md opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100"
+                    title="ลบรูปภาพนี้"
+                    aria-label={`ลบรูปภาพที่ ${idx + 1}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               ))}
 
@@ -723,7 +748,7 @@ export default function RecordForm({
               {photos.length < 5 && (
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => galleryInputRef.current?.click()}
                   disabled={isProcessingPhoto}
                   className="aspect-square border-2 border-dashed border-artistic-border hover:border-artistic-forest rounded-2xl bg-artistic-workspace/50 hover:bg-artistic-sage/20 flex flex-col items-center justify-center text-artistic-forest transition-all p-2 group cursor-pointer"
                 >

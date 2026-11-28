@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { PlantingRecord, Farmer, PlantType } from '../types';
 import { CATEGORIES } from './PlantTypeManager';
 import { PLOT_STATUSES } from './RecordForm';
+import { recordsToCsv } from '../lib/records';
 import {
   Search,
   Filter,
@@ -21,6 +22,7 @@ import {
   X,
   Pencil,
   Camera,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -53,10 +55,6 @@ export default function RecordList({
     return farmers.find((f) => f.id === id)?.name || 'ไม่ทราบชื่อเกษตรกร';
   };
 
-  const getPlantType = (id: string) => {
-    return plantTypes.find((t) => t.id === id);
-  };
-
   const getPlantTypesForRecord = (record: PlantingRecord): PlantType[] => {
     const ids = record.plantTypeIds && record.plantTypeIds.length > 0
       ? record.plantTypeIds
@@ -87,6 +85,18 @@ export default function RecordList({
     return matchSearch && matchFarmer && matchPlant && matchStatus;
   });
 
+  const handleExportCsv = () => {
+    const csv = recordsToCsv(filteredRecords, farmers, plantTypes);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tree_planting_records_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const getGoogleMapsLink = (lat: number | null, lon: number | null) => {
     if (lat === null || lon === null) return '#';
     return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
@@ -104,9 +114,20 @@ export default function RecordList({
   return (
     <div className="space-y-6" id="record-list-root">
       {/* Header */}
-      <div className="mb-4">
-        <h2 className="text-2xl font-bold font-serif text-artistic-forest tracking-normal leading-normal">บันทึกข้อมูลการปลูกพืช</h2>
-        <p className="text-sm text-artistic-dark/60 font-medium mt-2 mb-4 leading-relaxed">ข้อมูลสำรวจพื้นที่ พิกัดระบุแปลง จำนวนต้นไม้ และภาพถ่ายจริงในพื้นที่</p>
+      <div className="mb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold font-serif text-artistic-forest tracking-normal leading-normal">บันทึกข้อมูลการปลูกพืช</h2>
+          <p className="text-sm text-artistic-dark/60 font-medium mt-2 leading-relaxed">ข้อมูลสำรวจพื้นที่ พิกัดระบุแปลง จำนวนต้นไม้ และภาพถ่ายจริงในพื้นที่</p>
+        </div>
+        <button
+          onClick={handleExportCsv}
+          disabled={filteredRecords.length === 0}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-artistic-forest hover:bg-artistic-forest/90 text-artistic-bg font-bold text-xs rounded-full shadow-xs transition-colors self-start sm:self-auto disabled:opacity-40"
+          title="ส่งออกรายการที่แสดงอยู่เป็นไฟล์ CSV (เปิดด้วย Excel ได้)"
+        >
+          <FileSpreadsheet className="w-4 h-4" />
+          ส่งออก Excel (CSV) {filteredRecords.length} รายการ
+        </button>
       </div>
 
       {/* Filters and Search Bar */}
@@ -196,7 +217,6 @@ export default function RecordList({
             <tbody className="divide-y divide-artistic-border/70 text-artistic-dark/90 text-sm">
               {filteredRecords.length > 0 ? (
                 filteredRecords.map((record) => {
-                  const plant = getPlantType(record.plantTypeId);
                   return (
                     <tr key={record.id} className="hover:bg-artistic-sage/10 transition-colors">
                       {/* Farmer name */}
@@ -275,7 +295,7 @@ export default function RecordList({
                               <span className={`text-xs font-bold font-serif ${
                                 survivalRate >= 80 ? 'text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full' : 
                                 survivalRate >= 50 ? 'text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full' : 
-                                'text-rose-700 bg-rose-50 border-rose-200 px-2.5 py-0.5 rounded-full'
+                                'text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full'
                               }`}>
                                 {survivalRate}%
                               </span>

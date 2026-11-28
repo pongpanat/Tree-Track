@@ -338,7 +338,7 @@ export default function PlantTypeManager({
                 </div>
                 <div>
                   <h3 className="text-base font-bold font-serif text-artistic-dark">ยืนยันการลบสายพันธุ์พืช</h3>
-                  <p className="text-xs text-artistic-dark/60 font-medium">บันทึกการปลูกพืชนี้ทั้งหมดจะสูญหายไปด้วย</p>
+                  <p className="text-xs text-artistic-dark/60 font-medium">พันธุ์นี้จะถูกนำออกจากทุกบันทึก (บันทึกที่ปลูกพันธุ์นี้เพียงชนิดเดียวจะถูกลบ)</p>
                 </div>
               </div>
 

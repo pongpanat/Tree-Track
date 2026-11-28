@@ -285,6 +285,27 @@ export default function Dashboard({
                   </span>
                 </div>
 
+                {/* Progress toward planting target */}
+                {proj.targetTrees > 0 && (
+                  <div className="mb-3.5 space-y-1">
+                    <div className="flex justify-between text-[11px] font-bold text-artistic-forest/80">
+                      <span>ความคืบหน้าเทียบเป้าหมาย</span>
+                      <span className="font-serif text-artistic-dark">
+                        {proj.progressPercent}% <span className="font-sans font-normal text-artistic-dark/60">({proj.remaining.toLocaleString()} / {proj.targetTrees.toLocaleString()} ต้น)</span>
+                      </span>
+                    </div>
+                    <div
+                      className="w-full h-2.5 bg-artistic-bg rounded-full overflow-hidden border border-artistic-border/60"
+                      role="progressbar"
+                      aria-valuenow={proj.progressPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <div style={{ width: `${proj.progressPercent}%` }} className="h-full bg-artistic-olive rounded-full transition-all duration-500" />
+                    </div>
+                  </div>
+                )}
+
                 {/* Project Metrics Summary Row */}
                 <div className="grid grid-cols-4 gap-1.5 text-center border-t border-artistic-border/50 pt-2.5">
                   <div className="bg-artistic-bg/80 py-1.5 px-1 rounded-lg border border-artistic-border/40">

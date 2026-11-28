@@ -4,6 +4,20 @@
  */
 
 /**
+ * Scale (width, height) down so it fits inside (maxWidth, maxHeight) while keeping
+ * the aspect ratio. Never scales up.
+ */
+export const fitWithin = (
+  width: number,
+  height: number,
+  maxWidth: number,
+  maxHeight: number
+): { width: number; height: number } => {
+  const scale = Math.min(1, maxWidth / width, maxHeight / height);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+};
+
+/**
  * Compress an image file or base64 string to a manageable size (e.g. max 600px width/height)
  * to prevent localStorage or network payload size issues.
  */
@@ -18,20 +32,7 @@ export const compressImage = (
 
     img.onload = () => {
       // Calculate new dimensions while maintaining aspect ratio
-      let width = img.width;
-      let height = img.height;
-
-      if (width > height) {
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
-        }
-      } else {
-        if (height > maxHeight) {
-          width = Math.round((width * maxHeight) / height);
-          height = maxHeight;
-        }
-      }
+      const { width, height } = fitWithin(img.width, img.height, maxWidth, maxHeight);
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
