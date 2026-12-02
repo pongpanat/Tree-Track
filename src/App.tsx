@@ -4,7 +4,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { storage } from './lib/storage';
+import { storage, StorageFullError } from './lib/storage';
+import { removePlantTypeFromRecords } from './lib/records';
 import { Farmer, PlantType, PlantingRecord } from './types';
 
 // Import components
@@ -49,79 +50,93 @@ export default function App() {
     setRecords(storage.getRecords());
   }, []);
 
+  // บันทึกลง Storage ก่อนอัปเดต state — หากพื้นที่เต็มจะแจ้งเตือนและไม่เปลี่ยนแปลงข้อมูลบนหน้าจอ
+  const persist = (save: () => void): boolean => {
+    try {
+      save();
+      return true;
+    } catch (e) {
+      console.error('Storage error:', e);
+      alert(e instanceof StorageFullError ? e.message : 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
+      return false;
+    }
+  };
+
+  const newId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
   // State update handlers & Synchronization with Storage
   const handleAddFarmer = (newFarmer: Omit<Farmer, 'id'>) => {
     const nextFarmers: Farmer[] = [
       ...farmers,
-      { ...newFarmer, id: `f-${Date.now()}` },
+      { ...newFarmer, id: newId('f') },
     ];
+    if (!persist(() => storage.saveFarmers(nextFarmers))) return;
     setFarmers(nextFarmers);
-    storage.saveFarmers(nextFarmers);
   };
 
   const handleEditFarmer = (updatedFarmer: Farmer) => {
     const nextFarmers = farmers.map((f) => (f.id === updatedFarmer.id ? updatedFarmer : f));
+    if (!persist(() => storage.saveFarmers(nextFarmers))) return;
     setFarmers(nextFarmers);
-    storage.saveFarmers(nextFarmers);
   };
 
   const handleDeleteFarmer = (id: string) => {
     const nextFarmers = farmers.filter((f) => f.id !== id);
+    if (!persist(() => storage.saveFarmers(nextFarmers))) return;
     setFarmers(nextFarmers);
-    storage.saveFarmers(nextFarmers);
 
     // Cascade delete: delete all records belonging to this farmer
     const nextRecords = records.filter((r) => r.farmerId !== id);
+    if (!persist(() => storage.saveRecords(nextRecords))) return;
     setRecords(nextRecords);
-    storage.saveRecords(nextRecords);
   };
 
   const handleAddPlantType = (newType: Omit<PlantType, 'id'>) => {
     const nextTypes: PlantType[] = [
       ...plantTypes,
-      { ...newType, id: `p-${Date.now()}` },
+      { ...newType, id: newId('p') },
     ];
+    if (!persist(() => storage.savePlantTypes(nextTypes))) return;
     setPlantTypes(nextTypes);
-    storage.savePlantTypes(nextTypes);
   };
 
   const handleEditPlantType = (updatedType: PlantType) => {
     const nextTypes = plantTypes.map((t) => (t.id === updatedType.id ? updatedType : t));
+    if (!persist(() => storage.savePlantTypes(nextTypes))) return;
     setPlantTypes(nextTypes);
-    storage.savePlantTypes(nextTypes);
   };
 
   const handleDeletePlantType = (id: string) => {
     const nextTypes = plantTypes.filter((t) => t.id !== id);
+    if (!persist(() => storage.savePlantTypes(nextTypes))) return;
     setPlantTypes(nextTypes);
-    storage.savePlantTypes(nextTypes);
 
-    // Cascade delete: delete all records belonging to this plant species
-    const nextRecords = records.filter((r) => r.plantTypeId !== id);
+    // นำพันธุ์พืชนี้ออกจากบันทึก (ลบทั้งบันทึกเฉพาะกรณีที่ไม่เหลือพันธุ์อื่นในแปลง)
+    const nextRecords = removePlantTypeFromRecords(records, id);
+    if (!persist(() => storage.saveRecords(nextRecords))) return;
     setRecords(nextRecords);
-    storage.saveRecords(nextRecords);
   };
 
   const handleAddRecord = (newRecord: Omit<PlantingRecord, 'id'>) => {
     const nextRecords: PlantingRecord[] = [
       ...records,
-      { ...newRecord, id: `r-${Date.now()}` },
+      { ...newRecord, id: newId('r') },
     ];
+    if (!persist(() => storage.saveRecords(nextRecords))) return;
     setRecords(nextRecords);
-    storage.saveRecords(nextRecords);
     setActiveTab('records'); // auto-redirect to logs on success
   };
 
   const handleDeleteRecord = (id: string) => {
     const nextRecords = records.filter((r) => r.id !== id);
+    if (!persist(() => storage.saveRecords(nextRecords))) return;
     setRecords(nextRecords);
-    storage.saveRecords(nextRecords);
   };
 
   const handleUpdateRecord = (updatedRecord: PlantingRecord) => {
     const nextRecords = records.map((r) => (r.id === updatedRecord.id ? updatedRecord : r));
+    if (!persist(() => storage.saveRecords(nextRecords))) return;
     setRecords(nextRecords);
-    storage.saveRecords(nextRecords);
     setEditingRecord(null);
     setActiveTab('records');
   };
@@ -148,10 +163,20 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    e.target.value = ''; // ให้เลือกไฟล์เดิมซ้ำได้
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
-      const success = storage.importData(content);
+      let success = false;
+      try {
+        success = storage.importData(content);
+      } catch (err) {
+        setImportStatus({
+          success: false,
+          message: err instanceof StorageFullError ? err.message : 'นำเข้าข้อมูลไม่สำเร็จ',
+        });
+        return;
+      }
       if (success) {
         setFarmers(storage.getFarmers());
         setPlantTypes(storage.getPlantTypes());

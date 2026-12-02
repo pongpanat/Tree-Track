@@ -138,6 +138,28 @@ const KEYS = {
   RECORDS: 'tree_app_records',
 };
 
+/** ข้อผิดพลาดเมื่อพื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม (มักเกิดจากรูปภาพจำนวนมาก) */
+export class StorageFullError extends Error {
+  constructor() {
+    super('พื้นที่จัดเก็บข้อมูลในเบราว์เซอร์เต็ม กรุณาลดจำนวนรูปภาพ หรือสำรองข้อมูลแล้วลบบันทึกเก่าออก');
+    this.name = 'StorageFullError';
+  }
+}
+
+const writeKey = (key: string, value: unknown): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22)) {
+      throw new StorageFullError();
+    }
+    throw e;
+  }
+};
+
+const isArrayOfObjects = (v: unknown): v is Record<string, unknown>[] =>
+  Array.isArray(v) && v.every((x) => x !== null && typeof x === 'object');
+
 // LocalStorage Helper functions
 export const storage = {
   getFarmers(): Farmer[] {
@@ -146,11 +168,17 @@ export const storage = {
       localStorage.setItem(KEYS.FARMERS, JSON.stringify(DEFAULT_FARMERS));
       return DEFAULT_FARMERS;
     }
-    return JSON.parse(data);
+    try {
+      const parsed = JSON.parse(data);
+      return isArrayOfObjects(parsed) ? (parsed as unknown as Farmer[]) : DEFAULT_FARMERS;
+    } catch (e) {
+      console.error('Error parsing farmers from localStorage:', e);
+      return DEFAULT_FARMERS;
+    }
   },
 
   saveFarmers(farmers: Farmer[]): void {
-    localStorage.setItem(KEYS.FARMERS, JSON.stringify(farmers));
+    writeKey(KEYS.FARMERS, farmers);
   },
 
   getPlantTypes(): PlantType[] {
@@ -223,7 +251,7 @@ export const storage = {
   },
 
   savePlantTypes(types: PlantType[]): void {
-    localStorage.setItem(KEYS.PLANT_TYPES, JSON.stringify(types));
+    writeKey(KEYS.PLANT_TYPES, types);
   },
 
   getRecords(): PlantingRecord[] {
@@ -258,7 +286,7 @@ export const storage = {
   },
 
   saveRecords(records: PlantingRecord[]): void {
-    localStorage.setItem(KEYS.RECORDS, JSON.stringify(records));
+    writeKey(KEYS.RECORDS, records);
   },
 
   // Reset to original seed data
@@ -283,14 +311,38 @@ export const storage = {
   importData(jsonString: string): boolean {
     try {
       const backup = JSON.parse(jsonString);
-      if (backup.farmers && backup.plantTypes && backup.records) {
-        this.saveFarmers(backup.farmers);
-        this.savePlantTypes(backup.plantTypes);
-        this.saveRecords(backup.records);
-        return true;
+      if (
+        !backup ||
+        !isArrayOfObjects(backup.farmers) ||
+        !isArrayOfObjects(backup.plantTypes) ||
+        !isArrayOfObjects(backup.records)
+      ) {
+        return false;
       }
-      return false;
+      const hasIds = [...backup.farmers, ...backup.plantTypes, ...backup.records].every(
+        (x) => typeof x.id === 'string'
+      );
+      if (!hasIds) return false;
+
+      // เขียนทั้งหมด หากล้มเหลวกลางทาง ให้ย้อนกลับเป็นข้อมูลเดิม
+      const previous = {
+        farmers: localStorage.getItem(KEYS.FARMERS),
+        plantTypes: localStorage.getItem(KEYS.PLANT_TYPES),
+        records: localStorage.getItem(KEYS.RECORDS),
+      };
+      try {
+        this.saveFarmers(backup.farmers as unknown as Farmer[]);
+        this.savePlantTypes(backup.plantTypes as unknown as PlantType[]);
+        this.saveRecords(backup.records as unknown as PlantingRecord[]);
+      } catch (e) {
+        if (previous.farmers !== null) localStorage.setItem(KEYS.FARMERS, previous.farmers);
+        if (previous.plantTypes !== null) localStorage.setItem(KEYS.PLANT_TYPES, previous.plantTypes);
+        if (previous.records !== null) localStorage.setItem(KEYS.RECORDS, previous.records);
+        throw e;
+      }
+      return true;
     } catch (e) {
+      if (e instanceof StorageFullError) throw e;
       console.error('Import error:', e);
       return false;
     }
